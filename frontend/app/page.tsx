@@ -39,6 +39,7 @@ import { GraphSettingsDialog } from "@/components/settings/GraphSettingsDialog";
 import { DEFAULT_PHYSICS, type PhysicsSettings } from "@/components/GraphCanvas";
 import { PredictionsView } from "@/components/PredictionsPanel";
 import { FactorAnalysisView } from "@/components/FactorAnalysisPanel";
+import { StockDirectionalPanel } from "@/components/StockDirectionalPanel";
 
 type ActiveTab = "graph" | "predictions" | "stockDirection" | "factors" | "report";
 
@@ -713,7 +714,7 @@ export default function Home() {
             })()}
 
           <main className="relative flex-1 overflow-hidden">
-            {error && (
+            {error && activeTab !== "stockDirection" && (
               <div className="absolute inset-x-0 top-0 z-20 border-b border-destructive/30 bg-destructive/10 px-6 py-3 text-sm backdrop-blur">
                 <div className="flex items-start gap-3">
                   <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />
@@ -769,30 +770,7 @@ export default function Home() {
                 />
               )
             ) : activeTab === "stockDirection" ? (
-              <section
-                aria-labelledby="stock-direction-heading"
-                className="h-full overflow-y-auto px-4 py-6 sm:px-8 sm:py-10"
-              >
-                <div className="mx-auto max-w-2xl">
-                  <span className="inline-flex rounded-full border border-border bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground">
-                    Prototype
-                  </span>
-                  <h2 id="stock-direction-heading" className="mt-3 text-2xl font-semibold tracking-tight">
-                    Stock Directional Prediction
-                  </h2>
-                  <p className="mt-2 text-sm text-muted-foreground">
-                    This view is intended to show whether a stock is more likely
-                    to close higher or lower at the next session close.
-                  </p>
-                  <div className="mt-6 rounded-lg border border-border bg-muted/30 p-4 sm:p-5">
-                    <h3 className="text-sm font-semibold">No forecasts available</h3>
-                    <p className="mt-1 text-sm text-muted-foreground">
-                      The stock model is not connected to this dashboard. This
-                      preview does not show live or historical predictions.
-                    </p>
-                  </div>
-                </div>
-              </section>
+              <StockDirectionalPanel />
             ) : activeTab === "factors" ? (
               activeSourceId && (
                 <FactorAnalysisView sourceId={activeSourceId} />
