@@ -14,3 +14,17 @@ The archive directory contains matching monthly JSON files in `articles/` and `t
 - **Not yet included:** Point-in-time versions of GAT, GraphSAGE and the causal feature arms on this shared evaluation. The dashboard JSON emitted by `scripts/compute_gat_predictions.py` builds from observed edges for the displayed month and is not eligible as held-out input. The UI replay is a separate historical display.
 
 This is a fixed-prefix benchmark, not a live forecast or trading recommendation.
+
+
+## Historical forecast/scoring separation audit
+
+```sh
+python3 research/forecast_scoring_separation.py "$GRAPH_ROOT" "$STOCK_PANEL_CSV" 42
+python3 -m unittest discover -s research -p 'test_*.py'
+```
+
+Use Python with NumPy and PyTorch, without optimization flags, and supply the archived inputs through authorized project access. The synthetic unit checks require NumPy and do not need any project dataset.
+
+The audit fits the graph models on the training prefix, builds ten historical forecast vectors, and seals them before parsing observed evaluation-period graph files. It then scores against held-out labels and checks that flipping the labels changes the score interpretation, not the sealed forecasts. The CSV itself is loaded up front; the forecast-row schema excludes held-out labels. This is not separate-process label isolation. Treat the observational graph prior as an ablation, not causal identification.
+
+This script is the archived forecast/scoring separation audit, not the later strict-date replay. It uses archived month-level training graph features, and does not establish historical first-available timestamps. The strict-date wrapper and the separate file-withholding receipt must be reviewed separately. No archive, forecast rows, checkpoint, or results file is included here.
