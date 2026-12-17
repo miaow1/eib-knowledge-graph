@@ -30,6 +30,11 @@ import type {
   PredictionsVariantMeta,
 } from "@/lib/api/types";
 import { ENTITY_COLORS, entityLabel } from "@/components/graphStyles";
+import {
+  PredictionViewShell, PredictionMetadataStrip, PredictionToolbar,
+  PredictionDisclosureButton, PredictionMetricsPanel, PredictionResultsViewport,
+  usePredictionMetricsCollapsed,
+} from "@/components/PredictionPresentation";
 
 interface PredictionsViewProps {
   /** Which corpus the predictions come from. Fetched per-source. */
@@ -517,26 +522,7 @@ export function PredictionsView({
   // header row so the leaderboard keeps the screen — on phones the full
   // metrics stack left roughly two table rows visible. Default: collapsed
   // on narrow screens, expanded on desktop; the choice is remembered.
-  const [metricsCollapsed, setMetricsCollapsed] = useState(true);
-  useEffect(() => {
-    const stored = window.localStorage.getItem(METRICS_COLLAPSED_STORAGE_KEY);
-    if (stored !== null) {
-      setMetricsCollapsed(stored === "1");
-    } else {
-      // Expand by default only on screens that are both wide AND tall —
-      // phone landscape (short) needs the height for the table.
-      setMetricsCollapsed(
-        !window.matchMedia("(min-width: 768px) and (min-height: 481px)")
-          .matches
-      );
-    }
-  }, []);
-  const toggleMetrics = () => {
-    setMetricsCollapsed((v) => {
-      window.localStorage.setItem(METRICS_COLLAPSED_STORAGE_KEY, v ? "0" : "1");
-      return !v;
-    });
-  };
+  const [metricsCollapsed, toggleMetrics] = usePredictionMetricsCollapsed(METRICS_COLLAPSED_STORAGE_KEY);
 
   useEffect(() => {
     if (!sourceId) return;
@@ -579,9 +565,9 @@ export function PredictionsView({
   }, [data]);
 
   return (
-    <div className="flex h-full flex-col overflow-hidden bg-background">
+    <PredictionViewShell>
       {/* Metadata strip */}
-      <div className="flex shrink-0 items-center justify-between border-b border-border px-6 py-2 font-mono text-[10px] text-muted-foreground short:hidden">
+      <PredictionMetadataStrip>
         <span>
           {monthTo ? (
             <>
@@ -593,14 +579,14 @@ export function PredictionsView({
           )}
         </span>
         {data && <span>{data.model}</span>}
-      </div>
+      </PredictionMetadataStrip>
 
       {/* Model encoder switcher — ALWAYS visible when the source ships
           several trained models (it must not hide inside the collapsed
           metrics, or live-source variants look unimplemented on phones).
           The metric comparison table stays behind the collapse below. */}
       {variants && variants.length > 1 && (
-        <div className="shrink-0 border-b border-border/60 px-6 py-2">
+        <PredictionToolbar>
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="mr-1 font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
               Model encoder
@@ -622,24 +608,14 @@ export function PredictionsView({
               </button>
             ))}
           </div>
-        </div>
+        </PredictionToolbar>
       )}
 
       {/* Backtest metrics (comparison table + scorecard) behind one slim
           collapsible header, so the leaderboard keeps the vertical space
           — critical on phones. Collapsed shows a one-line summary. */}
       {data && (
-        <button
-          type="button"
-          onClick={toggleMetrics}
-          aria-expanded={!metricsCollapsed}
-          className="flex w-full shrink-0 items-center gap-2 border-b border-border/60 px-6 py-2 text-left text-[11px] font-medium text-foreground transition hover:bg-accent/30"
-        >
-          {metricsCollapsed ? (
-            <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-          ) : (
-            <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-          )}
+        <PredictionDisclosureButton collapsed={metricsCollapsed} onClick={toggleMetrics}>
           <span>Backtest metrics</span>
           {metricsCollapsed && data.mrr != null && (
             <span className="min-w-0 truncate font-mono text-[10px] tabular-nums text-muted-foreground">
@@ -648,7 +624,7 @@ export function PredictionsView({
               {activeVariant ? ` · ${activeVariant.label}` : ""}
             </span>
           )}
-        </button>
+        </PredictionDisclosureButton>
       )}
 
       {/* Metric comparison table — behind the metrics collapse. */}
@@ -719,7 +695,7 @@ export function PredictionsView({
       )}
 
       {!metricsCollapsed && data && (
-        <div className="shrink-0 border-b border-border/60 bg-muted/20 px-6 py-3">
+        <PredictionMetricsPanel>
           <div
             className="flex flex-wrap items-stretch gap-2"
             title="Backtest: for each validation month the model trains on the preceding window and is scored on how it ranks the month's true links. MRR = mean reciprocal rank of the true target; Hits@k = share of queries where the true target lands in the top k."
@@ -769,7 +745,7 @@ export function PredictionsView({
               accumulates history.
             </p>
           )}
-        </div>
+        </PredictionMetricsPanel>
       )}
 
       <AboutSection
@@ -818,7 +794,7 @@ export function PredictionsView({
       {period && (
         // overflow-x lets the wide leaderboard grid scroll sideways on
         // phones; the inner min-w keeps header and rows column-aligned.
-        <div className="flex min-h-0 flex-1 flex-col overflow-x-auto">
+        <PredictionResultsViewport>
           <div className="flex min-h-0 min-w-[880px] flex-1 flex-col">
           <div
             className={`${COLS} shrink-0 border-b border-border bg-muted/40 px-6 py-2 font-mono text-[10px] uppercase tracking-wider text-muted-foreground`}
@@ -851,8 +827,8 @@ export function PredictionsView({
             </div>
           </div>
           </div>
-        </div>
+        </PredictionResultsViewport>
       )}
-    </div>
+    </PredictionViewShell>
   );
 }

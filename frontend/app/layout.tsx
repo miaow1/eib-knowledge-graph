@@ -14,7 +14,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "EIB Knowledge Graph",
+  title: "Knowledge Graph Research",
   description:
     "Time-sliced knowledge graph of financial relationships, for risk analysts.",
 };

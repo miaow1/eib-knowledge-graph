@@ -40,11 +40,13 @@ import { DEFAULT_PHYSICS, type PhysicsSettings } from "@/components/GraphCanvas"
 import { PredictionsView } from "@/components/PredictionsPanel";
 import { FactorAnalysisView } from "@/components/FactorAnalysisPanel";
 import { StockDirectionalPanel } from "@/components/StockDirectionalPanel";
+import { MarketDagPanel } from "@/components/MarketDagPanel";
 
-type ActiveTab = "graph" | "predictions" | "stockDirection" | "factors" | "report";
+type ActiveTab = "graph" | "predictions" | "stockDirection" | "marketDag" | "factors" | "report";
 
 function supportsTab(features: Set<string>, tab: ActiveTab): boolean {
-  // The stock view is a UI preview alongside KG prediction, not a data capability.
+  if (tab === "marketDag") return features.has("graph") || features.has("predictions") || features.has("factors");
+  // The stock replay carries its own recorded model and split.
   return features.has(tab === "stockDirection" ? "predictions" : tab);
 }
 
@@ -180,7 +182,10 @@ export default function Home() {
         typeof window !== "undefined"
           ? window.localStorage.getItem(ACTIVE_SOURCE_STORAGE_KEY)
           : null;
+      // A review link may choose an existing catalogue item without changing it.
+      const requested = new URLSearchParams(window.location.search).get("source");
       const initial =
+        (requested && s.sources.find((x) => x.id === requested && x.available)?.id) ||
         (stored && s.sources.find((x) => x.id === stored && x.available)?.id) ||
         s.default;
       setActiveSourceId(initial);
@@ -514,11 +519,11 @@ export default function Home() {
         <header className="flex shrink-0 flex-wrap items-center justify-between gap-x-2 gap-y-1.5 border-b border-border px-3 py-2 sm:flex-nowrap sm:px-6 sm:py-3">
           <div className="flex min-w-0 items-baseline gap-3">
             <h1 className="whitespace-nowrap text-sm font-semibold tracking-tight sm:text-base">
-              EIB Knowledge Graph
+              Knowledge Graph Research
             </h1>
             {/* Live badge lives on the left so it can't shift the
                 right-pinned controls when a non-live source hides it. */}
-            {sources &&
+            {activeTab !== "marketDag" && sources &&
               activeSourceId &&
               sources.sources.find((s) => s.id === activeSourceId)?.kind ===
                 "live" && (
@@ -527,7 +532,9 @@ export default function Home() {
                 </span>
               )}
             <p className="hidden truncate font-mono text-xs text-muted-foreground sm:block">
-              {snapshot
+              {activeTab === "marketDag"
+                ? "Study export context shown below"
+                : snapshot
                 ? `${formatMonthRange(monthFrom, monthTo)}${
                     selectedMonths.length > 1
                       ? `  (${selectedMonths.length} mo)`
@@ -567,7 +574,7 @@ export default function Home() {
             {/* Fixed slot even when no index (e.g. the report source) so
                 the controls never shift when switching sources. */}
             <span className="mr-2 hidden w-[4.75rem] whitespace-nowrap text-right font-mono text-xs tabular-nums text-muted-foreground md:inline-block">
-              {index ? `${index.months.length} months` : ""}
+              {activeTab !== "marketDag" && index ? `${index.months.length} months` : ""}
             </span>
             <button
               type="button"
@@ -621,9 +628,10 @@ export default function Home() {
             );
             const features = new Set(currentSource?.features ?? ["graph"]);
             return [
-              { id: "graph" as const, label: "Knowledge graph" },
-              { id: "predictions" as const, label: "KG Prediction" },
-              { id: "stockDirection" as const, label: "Stock Directional Prediction" },
+              { id: "graph" as const, label: "Knowledge Graph" },
+              { id: "predictions" as const, label: "Knowledge Graph Prediction" },
+              { id: "stockDirection" as const, label: "Stock Price Prediction" },
+              { id: "marketDag" as const, label: "Market DAG" },
               { id: "factors" as const, label: "Factor analysis" },
               { id: "report" as const, label: "Report" },
             ].filter((t) => supportsTab(features, t.id));
@@ -714,7 +722,7 @@ export default function Home() {
             })()}
 
           <main className="relative flex-1 overflow-hidden">
-            {error && activeTab !== "stockDirection" && (
+            {error && activeTab !== "stockDirection" && activeTab !== "marketDag" && (
               <div className="absolute inset-x-0 top-0 z-20 border-b border-destructive/30 bg-destructive/10 px-6 py-3 text-sm backdrop-blur">
                 <div className="flex items-start gap-3">
                   <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />
@@ -764,13 +772,19 @@ export default function Home() {
               </>
             ) : activeTab === "predictions" ? (
               activeSourceId && (
-                <PredictionsView
-                  sourceId={activeSourceId}
-                  monthTo={monthTo}
-                />
+                <div className="flex h-full min-h-0 flex-col">
+                  <p className="shrink-0 border-b border-border bg-muted/30 px-4 py-2 text-xs text-muted-foreground">
+                    Saved knowledge-graph rankings for the selected period. The timeline shows the configured rolling-window rule; exact fit, validation and test dates are not recorded in this prediction bundle. Moving the timeline browses saved rankings and does not refit a model.
+                  </p>
+                  <div className="min-h-0 flex-1">
+                    <PredictionsView sourceId={activeSourceId} monthTo={monthTo} />
+                  </div>
+                </div>
               )
             ) : activeTab === "stockDirection" ? (
               <StockDirectionalPanel />
+            ) : activeTab === "marketDag" ? (
+              <MarketDagPanel />
             ) : activeTab === "factors" ? (
               activeSourceId && (
                 <FactorAnalysisView sourceId={activeSourceId} />
@@ -813,7 +827,7 @@ export default function Home() {
                 ) : (
                   <iframe
                     src="/report.pdf"
-                    title="EIB Knowledge Graph — full project report"
+                    title="Knowledge Graph Research — earlier project report"
                     className="min-h-0 w-full flex-1 border-0"
                   />
                 )}
